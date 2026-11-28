@@ -16,6 +16,6 @@ Build/run steps:
 4: Run code
 
 User Tasks
-- Take Item / Return Item
+- Take Item
+- Return Item
 - Searching
-- Adding / Removing items from the master index
