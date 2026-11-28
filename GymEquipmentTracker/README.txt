@@ -2,6 +2,7 @@ OPERATING SYSTEM: Windows 11
 Compiler: Visual Studio
 C++ 23
 GUI from: FLTK v1.4.5
+Requires vcpkg, cmake, and FLTK
 
 Build/run steps:
 1: Open visual studio
@@ -14,4 +15,7 @@ Build/run steps:
  - type vcpkg add port fltk
 4: Run code
 
-Requires vcpkg, cmake, and FLTK
+User Tasks
+- Take Item / Return Item
+- Searching
+- Adding / Removing items from the master index
