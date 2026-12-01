@@ -65,20 +65,20 @@ public:
 	EquipmentCategory(std::string n) : Equipment(n) {}
 
 	std::string displayInfo() const override {
-		return "[Category] Item: " + name + " | Type: " + category +
-			" | Status: " + (isAvailable ? "Available" : "In Use");
+		return "[Category] Item: " + name + " | Category: " + category +
+			" | Taken: " + (isAvailable ? "Condition" : "In Use");
 	}
 };
 
 // Derived class 2
-class Status : public Equipment {
+class EquipmentCondition : public Equipment {
 public:
-	Status(std::string n, std::string cat) : Equipment(n, cat) {}
-	Status(std::string n) : Equipment(n) {}
+	EquipmentCondition(std::string n, std::string cat) : Equipment(n, cat) {}
+	EquipmentCondition(std::string n) : Equipment(n) {}
 
 	std::string displayInfo() const override {
-		return "[Status] Item: " + name + " | Status: " + (isAvailable ? "Available" : "In Use") +
-			" | Group: " + category;
+		return "[Category] Item: " + name + " | Category: " + category +
+			" | Taken: " + (isAvailable ? "Condition" : "In Use");
 	}
 };
 
@@ -224,7 +224,7 @@ public:
 				eq = std::make_unique<EquipmentCategory>(itemName, itemCategory);
 			}
 			else if (typeTag == "Status") {
-				eq = std::make_unique<Status>(itemName, itemCategory);
+				eq = std::make_unique<EquipmentCondition>(itemName, itemCategory);
 			}
 			else {
 				throw std::runtime_error("Unknown equipment type in save file.");
@@ -304,10 +304,10 @@ public:
 			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 2", "Cardio"));
 			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 3", "Cardio"));
 			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 4", "Cardio"));
-			gym.addEquipment(std::make_unique<Status>("Dumbbells 1 (10 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<Status>("Dumbbells 1 (20 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<Status>("Dumbbells 1 (40 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<Status>("Leg Press Machine 1", "Strength"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (10 lbs)", "Strength"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (20 lbs)", "Strength"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (40 lbs)", "Strength"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Leg Press Machine 1", "Strength"));
 			gym.addEquipment(std::make_unique<EquipmentCategory>("Rowing Machine", "Cardio"));
 			gym.saveToFile(saveFile);
 		}
@@ -576,3 +576,4 @@ int main(int argc, char** argv) {
 	app.window->show(argc, argv);
 	return Fl::run();
 }
+
