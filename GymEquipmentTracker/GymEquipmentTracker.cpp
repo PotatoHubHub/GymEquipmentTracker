@@ -82,9 +82,8 @@ public:
 	EquipmentCategory(std::string n) : Equipment(n) {}
 
 	std::string displayInfo() const override {
-		return "[Item: " + name + " | Category: " + category +
-			" | Condition: " + condition +
-			" | Status: " + (isAvailable ? "Available" : "In Use") + "]";
+		return "Item: " + name + " | Category: " + category +
+			" | Status: " + (isAvailable ? "Available" : "In Use");
 	}
 };
 
