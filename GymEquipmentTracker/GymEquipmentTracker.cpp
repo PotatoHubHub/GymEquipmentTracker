@@ -24,22 +24,36 @@ static std::string toLower(std::string s) {
 	return s;
 }
 
+// something involving the save file
+static std::vector<std::string> splitFields(const std::string& line) {
+	std::vector<std::string> fields;
+	std::string cur;
+	std::stringstream ss(line);
+	while (std::getline(ss, cur, '|')) fields.push_back(cur);
+	return fields;
+}
+
 // Equipment class
 class Equipment {
 protected:
 	std::string name;
 	std::string category;
 	bool isAvailable;
+	std::string condition;   //heres the condition
 
 public:
 	// Destructor counter
 	static inline int liveCount = 0;
 	static inline std::string lastDestroyed;
 
-	Equipment(std::string n, std::string cat) : name(n), category(cat), isAvailable(true) { ++liveCount; }
+	Equipment(std::string n, std::string cat, std::string cond)
+		: name(n), category(cat), isAvailable(true), condition(cond) {
+		++liveCount;
+	}
 
 	// heres an overload 
-	Equipment(std::string n) : Equipment(n, "General") {}
+	Equipment(std::string n, std::string cat) : Equipment(n, cat, "Good") {}
+	Equipment(std::string n) : Equipment(n, "General", "Good") {}
 
 	// no copying
 	Equipment(const Equipment&) = delete;
@@ -54,6 +68,8 @@ public:
 	std::string getCategory() const { return category; }
 	bool getAvailability() const { return isAvailable; }
 	void setAvailability(bool s) { isAvailable = s; }
+	std::string getCondition() const { return condition; }
+	void setCondition(const std::string& c) { condition = c; }
 
 	virtual std::string displayInfo() const = 0;
 };
@@ -61,24 +77,28 @@ public:
 // Derived class 1
 class EquipmentCategory : public Equipment {
 public:
+	EquipmentCategory(std::string n, std::string cat, std::string cond) : Equipment(n, cat, cond) {}
 	EquipmentCategory(std::string n, std::string cat) : Equipment(n, cat) {}
 	EquipmentCategory(std::string n) : Equipment(n) {}
 
 	std::string displayInfo() const override {
-		return "[Category] Item: " + name + " | Category: " + category +
-			" | Taken: " + (isAvailable ? "Condition" : "In Use");
+		return "[Item: " + name + " | Category: " + category +
+			" | Condition: " + condition +
+			" | Status: " + (isAvailable ? "Available" : "In Use") + "]";
 	}
 };
 
 // Derived class 2
 class EquipmentCondition : public Equipment {
 public:
+	EquipmentCondition(std::string n, std::string cat, std::string cond) : Equipment(n, cat, cond) {}
 	EquipmentCondition(std::string n, std::string cat) : Equipment(n, cat) {}
 	EquipmentCondition(std::string n) : Equipment(n) {}
 
 	std::string displayInfo() const override {
-		return "[Category] Item: " + name + " | Category: " + category +
-			" | Taken: " + (isAvailable ? "Condition" : "In Use");
+		return "Item: " + name + " | Category: " + category +
+			" | Condition: " + condition +
+			" | Status: " + (isAvailable ? "Available" : "In Use");
 	}
 };
 
@@ -113,20 +133,23 @@ public:
 	}
 
 
-	void addNewEquipment(const std::string& itemName, std::string itemCategory) {
+	void addNewEquipment(const std::string& itemName, std::string itemCategory,
+		std::string itemCondition = "") {
 		if (itemName.empty()) {
 			throw std::invalid_argument("Type a name for the new equipment item.");
 		}
 
 		if (itemName.find_first_of("|\r\n") != std::string::npos ||
-			itemCategory.find_first_of("|\r\n") != std::string::npos) {
-			throw std::invalid_argument("Names and categories can't contain '|' or line breaks.");
+			itemCategory.find_first_of("|\r\n") != std::string::npos ||
+			itemCondition.find_first_of("|\r\n") != std::string::npos) {
+			throw std::invalid_argument("Names, categories and conditions can't contain '|' or line breaks.");
 		}
 		if (hasName(itemName)) {
 			throw std::invalid_argument("Equipment \"" + itemName + "\" already exists.");
 		}
 		if (itemCategory.empty()) itemCategory = "General";
-		addEquipment(std::make_unique<EquipmentCategory>(itemName, itemCategory));
+		if (itemCondition.empty()) itemCondition = "Good";
+		addEquipment(std::make_unique<EquipmentCategory>(itemName, itemCategory, itemCondition));
 	}
 
 	size_t size() const { return inventory.size(); }
@@ -181,6 +204,7 @@ public:
 	}
 
 	// Persistence
+	// Format: Type|Name|Category|Available(0/1)|Condition
 	void saveToFile(const std::string& filename) const {
 		std::ofstream out(filename);
 		if (!out) {
@@ -191,7 +215,8 @@ public:
 			out << typeTag << "|"
 				<< item->getName() << "|"
 				<< item->getCategory() << "|"
-				<< (item->getAvailability() ? "1" : "0") << "\n";
+				<< (item->getAvailability() ? "1" : "0") << "|"
+				<< item->getCondition() << "\n";
 		}
 	}
 
@@ -204,27 +229,27 @@ public:
 		std::string line;
 		while (std::getline(in, line)) {
 			if (line.empty()) continue;
-			std::stringstream ss(line);
-			std::string typeTag;
-			std::string itemName;
-			std::string itemCategory;
-			std::string availFlag;
-			if (!std::getline(ss, typeTag, '|') ||
-				!std::getline(ss, itemName, '|') ||
-				!std::getline(ss, itemCategory, '|') ||
-				!std::getline(ss, availFlag, '|')) {
+
+			std::vector<std::string> f = splitFields(line);
+			if (f.size() != 4 && f.size() != 5) {
 				throw std::runtime_error("Malformed record in save file.");
 			}
+			const std::string& typeTag = f[0];
+			const std::string& itemName = f[1];
+			const std::string& itemCategory = f[2];
+			const std::string& availFlag = f[3];
+			std::string itemCondition = (f.size() == 5 && !f[4].empty()) ? f[4] : "Good";
+
 			if (availFlag != "0" && availFlag != "1") {
 				throw std::runtime_error("Invalid availability flag in save file.");
 			}
 
 			std::unique_ptr<Equipment> eq;
 			if (typeTag == "Category") {
-				eq = std::make_unique<EquipmentCategory>(itemName, itemCategory);
+				eq = std::make_unique<EquipmentCategory>(itemName, itemCategory, itemCondition);
 			}
 			else if (typeTag == "Status") {
-				eq = std::make_unique<EquipmentCondition>(itemName, itemCategory);
+				eq = std::make_unique<EquipmentCondition>(itemName, itemCategory, itemCondition);
 			}
 			else {
 				throw std::runtime_error("Unknown equipment type in save file.");
@@ -249,13 +274,14 @@ public:
 			});
 	}
 
-	// search list
+	// search list (name, category, or condition)
 	std::vector<size_t> search(const std::string& term) const {
 		std::string t = toLower(term);
 		return inventory.findAll([&](const Equipment& e) {
 			return t.empty() ||
 				toLower(e.getName()).find(t) != std::string::npos ||
-				toLower(e.getCategory()).find(t) != std::string::npos;
+				toLower(e.getCategory()).find(t) != std::string::npos ||
+				toLower(e.getCondition()).find(t) != std::string::npos;
 			});
 	}
 
@@ -285,9 +311,10 @@ public:
 	Fl_Button* takeBtn;
 	Fl_Button* returnBtn;
 	Fl_Button* exitBtn;
-	Fl_Input* categoryInput;   
-	Fl_Button* addBtn;         
-	Fl_Button* removeBtn;      
+	Fl_Input* categoryInput;
+	Fl_Input* conditionInput;
+	Fl_Button* addBtn;
+	Fl_Button* removeBtn;
 	Fl_Box* statusBox;
 	Fl_Button* testBadFileBtn;
 
@@ -300,15 +327,15 @@ public:
 			gym.loadFromFile(saveFile);
 		}
 		catch (const std::exception&) {
-			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 1", "Cardio"));
-			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 2", "Cardio"));
-			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 3", "Cardio"));
-			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 4", "Cardio"));
-			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (10 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (20 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (40 lbs)", "Strength"));
-			gym.addEquipment(std::make_unique<EquipmentCondition>("Leg Press Machine 1", "Strength"));
-			gym.addEquipment(std::make_unique<EquipmentCategory>("Rowing Machine", "Cardio"));
+			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 1", "Cardio", "Good"));
+			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 2", "Cardio", "Good"));
+			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 3", "Cardio", "Fair"));
+			gym.addEquipment(std::make_unique<EquipmentCategory>("Treadmill 4", "Cardio", "Needs Repair"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (10 lbs)", "Strength", "Good"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (20 lbs)", "Strength", "Good"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Dumbbells 1 (40 lbs)", "Strength", "Fair"));
+			gym.addEquipment(std::make_unique<EquipmentCondition>("Leg Press Machine 1", "Strength", "Good"));
+			gym.addEquipment(std::make_unique<EquipmentCategory>("Rowing Machine", "Cardio", "Good"));
 			gym.saveToFile(saveFile);
 		}
 
@@ -326,7 +353,7 @@ public:
 		// search row
 		searchInput = new Fl_Input(90, 48, 320, 30, "Search:");
 		searchInput->when(FL_WHEN_ENTER_KEY | FL_WHEN_NOT_CHANGED);
-		searchInput->callback(onSearch, this);   
+		searchInput->callback(onSearch, this);
 
 		searchBtn = new Fl_Button(420, 48, 95, 30, "Search");
 		searchBtn->callback(onSearch, this);
@@ -351,13 +378,16 @@ public:
 		exitBtn = new Fl_Button(430, 375, 190, 40, "Exit Application");
 		exitBtn->callback(onExit, this);
 
-		categoryInput = new Fl_Input(20, 450, 300, 30, "Category for new item (blank = General):");
+		categoryInput = new Fl_Input(20, 450, 190, 30, "Category (blank=General):");
 		categoryInput->align(FL_ALIGN_TOP_LEFT);
 
-		addBtn = new Fl_Button(335, 440, 135, 40, "Add Item");
+		conditionInput = new Fl_Input(220, 450, 190, 30, "Condition (blank=Good):");
+		conditionInput->align(FL_ALIGN_TOP_LEFT);
+
+		addBtn = new Fl_Button(420, 440, 95, 40, "Add Item");
 		addBtn->callback(onAdd, this);
 
-		removeBtn = new Fl_Button(485, 440, 135, 40, "Remove Item");
+		removeBtn = new Fl_Button(525, 440, 95, 40, "Remove Item");
 		removeBtn->callback(onRemove, this);
 
 		statusBox = new Fl_Box(20, 495, 600, 60, "Welcome! Select an item to take or return.");
@@ -449,12 +479,12 @@ public:
 		try {
 			std::string category;
 			if (!target.empty()) {
-				app->gym.takeItem(target);                       
+				app->gym.takeItem(target);
 				category = app->categoryOf(target);
 			}
 			else {
 				size_t idx = app->selectedIndex();
-				app->gym.takeItem(idx);                         
+				app->gym.takeItem(idx);
 				target = app->gym.at(idx).getName();
 				category = app->gym.at(idx).getCategory();
 			}
@@ -474,12 +504,12 @@ public:
 		try {
 			std::string category;
 			if (!target.empty()) {
-				app->gym.returnItem(target);                     
+				app->gym.returnItem(target);
 				category = app->categoryOf(target);
 			}
 			else {
 				size_t idx = app->selectedIndex();
-				app->gym.returnItem(idx);                        
+				app->gym.returnItem(idx);
 				target = app->gym.at(idx).getName();
 				category = app->gym.at(idx).getCategory();
 			}
@@ -493,13 +523,14 @@ public:
 		app->refreshList();
 	}
 
-	
+
 	static void onAdd(Fl_Widget*, void* data) {
 		GymApp* app = static_cast<GymApp*>(data);
 		std::string name = app->nameInput->value();
 		std::string category = app->categoryInput->value();
+		std::string condition = app->conditionInput->value();
 		try {
-			app->gym.addNewEquipment(name, category);
+			app->gym.addNewEquipment(name, category, condition);
 			app->gym.saveToFile(app->saveFile);
 
 			// comment goes gere
@@ -507,6 +538,7 @@ public:
 			app->currentFilter.clear();
 			app->nameInput->value("");
 			app->categoryInput->value("");
+			app->conditionInput->value("");
 
 			app->setStatus("Success: Added \"" + name + "\".  [Equipment objects alive: " +
 				std::to_string(Equipment::liveCount) + "]");
@@ -524,12 +556,12 @@ public:
 		std::string target = app->nameInput->value();
 		try {
 			if (!target.empty()) {
-				app->gym.removeItem(target);                     
+				app->gym.removeItem(target);
 			}
 			else {
 				size_t idx = app->selectedIndex();
-				target = app->gym.at(idx).getName();             
-				app->gym.removeItem(idx);                        
+				target = app->gym.at(idx).getName();
+				app->gym.removeItem(idx);
 			}
 			app->gym.saveToFile(app->saveFile);
 			app->nameInput->value("");
@@ -576,4 +608,3 @@ int main(int argc, char** argv) {
 	app.window->show(argc, argv);
 	return Fl::run();
 }
-
